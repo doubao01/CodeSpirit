@@ -300,7 +300,7 @@ GitHub Actions 定义在 `.github/workflows/`：
 | `ci.yml` | push/PR 到 main，手动 | Linux 构建+测试+JS 边界校验，构建并校验 VSIX，打包 NuGet artifacts |
 | `release.yml` | 推送 `v*` tag，手动指定版本 | 校验、按版本打包、同步 VSIX 版本并构建、创建 GitHub Release 并上传所有产物，可选推送 NuGet.org |
 
-VSIX 由 `dotnet build` 直接产出；CI 与 Release 都会用 `src/Templates/CodeSpiritVsixTemplate/verify-vsix.py` 校验包内条目与 manifest 声明一致。
+VSIX 由 `dotnet build` 直接产出；CI 与 Release 都会用 `src/Templates/CodeSpiritVsixTemplate/verify-vsix.py` 校验包内条目与 manifest 声明一致。Release 通过 `align-release-version.py` 把模板 `CodeSpiritVersion` 与 VSIX manifest 版本对齐到 tag 版本。
 
 发布步骤：
 

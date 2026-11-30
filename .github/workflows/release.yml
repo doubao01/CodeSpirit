@@ -148,7 +148,7 @@ jobs:
 
   vsix:
     name: Build VSIX
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     needs: package
     timeout-minutes: 30
 
@@ -161,33 +161,21 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@v2
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/**/*.csproj', 'src/nuget.config') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
 
       - name: Align template package and VSIX versions
-        shell: pwsh
         run: |
-          $version = "${{ needs.package.outputs.version }}"
-          $csproj = "src/Templates/CodeSpiritVsixTemplate/ProjectTemplates/CodeSpirit.LibraryManagement/CodeSpirit.LibraryManagement.csproj"
-          $content = Get-Content $csproj -Raw
-          $pattern = '<CodeSpiritVersion Condition="''$(CodeSpiritVersion)'' == ''''>([^<]+)</CodeSpiritVersion>'
-          if ($content -notmatch $pattern) {
-            throw "Template CodeSpiritVersion default not found in $csproj"
-          }
-          $content = [regex]::Replace($content, $pattern, '<CodeSpiritVersion Condition="''$(CodeSpiritVersion)'' == ''''>' + $version + '</CodeSpiritVersion>')
-          Set-Content -Path $csproj -Value $content -NoNewline
-          Select-String -Path $csproj -SimpleMatch 'CodeSpiritVersion'
-
-          $manifest = "src/Templates/CodeSpiritVsixTemplate/source.extension.vsixmanifest"
-          $xml = [xml](Get-Content $manifest -Raw)
-          $xml.PackageManifest.Metadata.Identity.Version = $version
-          $xml.Save((Resolve-Path $manifest))
-
-      - name: Restore VSIX template
-        run: dotnet restore src/Templates/CodeSpiritVsixTemplate/CodeSpiritVsixTemplate.csproj
+          python3 src/Templates/CodeSpiritVsixTemplate/align-release-version.py "${{ needs.package.outputs.version }}"
+          git diff --stat
 
       - name: Build VSIX
-        run: msbuild src/Templates/CodeSpiritVsixTemplate/CodeSpiritVsixTemplate.csproj /p:Configuration=Release /p:DeployExtension=false /v:minimal
+        run: dotnet build src/Templates/CodeSpiritVsixTemplate/CodeSpiritVsixTemplate.csproj -c Release
 
       - name: Verify VSIX output
         run: python3 src/Templates/CodeSpiritVsixTemplate/verify-vsix.py src/Templates/CodeSpiritVsixTemplate/bin/Release/net472/CodeSpiritVsixTemplate.vsix
